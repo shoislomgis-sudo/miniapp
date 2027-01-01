@@ -2,23 +2,23 @@ const tg = window.Telegram?.WebApp;
 
 const L = {
   uz: {
-    tabs: { home: 'Bosh sahifa', apps: 'Ilovalar', podcasts: 'Podkastlar', articles: 'Maqolalar', channels: 'Kanallar' },
-    write: 'Menga yozish', posts: 'Manfaatli postlar', findApp: 'Ilova qidirish', findVideo: 'Podkast qidirish', findText: "Maqolalardan so'z qidirish",
-    all: 'Hammasi', cats: { cad: 'Chizma va loyiha', gis: 'GIS va xarita', work: 'Ish uchun', other: 'Boshqa' },
+    tabs: { home: 'Asosiy', apps: 'Ilovalar', podcasts: 'Podkastlar', articles: 'Maqolalar', channels: 'Kanallar' }, posts: 'Manfaatli postlar',
+    write: 'Menga yozish', find: 'Qidirish',
+    cats: { cad: 'Chizma va loyiha', gis: 'GIS va xarita', work: 'Ish uchun', other: 'Boshqa' },
     groups: { self: 'Shaxsiy rivojlanish', geo: 'Geo kontent' },
     none: "Hech narsa topilmadi. Boshqa so'z bilan qidirib ko'ring.", fail: "Ma'lumot yuklanmadi. Internetni tekshirib, qayta oching.",
   },
   ru: {
-    tabs: { home: 'Главная', apps: 'Приложения', podcasts: 'Подкасты', articles: 'Статьи', channels: 'Каналы' },
-    write: 'Написать мне', posts: 'Полезные посты', findApp: 'Поиск приложения', findVideo: 'Поиск подкаста', findText: 'Поиск по статьям',
-    all: 'Все', cats: { cad: 'Чертежи и проекты', gis: 'ГИС и карты', work: 'Для работы', other: 'Другое' },
+    tabs: { home: 'Главная', apps: 'Софт', podcasts: 'Подкасты', articles: 'Статьи', channels: 'Каналы' }, posts: 'Полезные посты',
+    write: 'Написать мне', find: 'Поиск',
+    cats: { cad: 'Чертежи и проекты', gis: 'ГИС и карты', work: 'Для работы', other: 'Другое' },
     groups: { self: 'Личное развитие', geo: 'Гео-контент' },
     none: 'Ничего не найдено. Попробуйте другое слово.', fail: 'Данные не загрузились. Проверьте интернет и откройте снова.',
   },
   en: {
-    tabs: { home: 'Home', apps: 'Apps', podcasts: 'Podcasts', articles: 'Articles', channels: 'Channels' },
-    write: 'Message me', posts: 'Useful posts', findApp: 'Search apps', findVideo: 'Search podcasts', findText: 'Search articles',
-    all: 'All', cats: { cad: 'CAD and design', gis: 'GIS and maps', work: 'For work', other: 'Other' },
+    tabs: { home: 'Home', apps: 'Apps', podcasts: 'Podcasts', articles: 'Articles', channels: 'Channels' }, posts: 'Useful posts',
+    write: 'Message me', find: 'Search',
+    cats: { cad: 'CAD and design', gis: 'GIS and maps', work: 'For work', other: 'Other' },
     groups: { self: 'Personal growth', geo: 'Geo content' },
     none: 'Nothing found. Try another word.', fail: 'Could not load the data. Check your connection and reopen.',
   },
@@ -29,7 +29,7 @@ const ICON = {
   apps: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
   podcasts: '<path d="M12 3a3 3 0 013 3v5a3 3 0 01-6 0V6a3 3 0 013-3zM6 11a6 6 0 0012 0M12 17v4"/>',
   articles: '<path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3"/>',
-  channels: '<path d="M4 10v4h4l7 5V5L8 10zM18.5 9a4 4 0 010 6"/>',
+  channels: '<path d="M4 10v4h4l7 5V5L8 10zM18.500 9a4 4 0 010 6"/>',
 };
 // Tarmoq belgilari: [fon, oq shakl]
 const BRAND = {
@@ -42,12 +42,11 @@ const BRAND = {
 };
 
 // «Men haqimda» bo'limlariga rasmlar: bo'lim sarlavhasidagi belgi bo'yicha
-const PHOTOS = { '🎓': ['oqish'], '💼': ['ish-1', 'ish-2', 'ish-3'] };
-
+const SLOTS = { '🎓': 'study', '💼': 'work' };
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* yopiq rejim */ } } };
 const code = tg?.initDataUnsafe?.user?.language_code?.slice(0, 2);
 let lang = L[store.get('lang')] ? store.get('lang') : L[code] ? code : 'uz';
-let tab = 'home', query = '', cat = 'all', data = null, observer = null;
+let page = 'home', query = '', data = null, observer = null;
 
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
@@ -105,11 +104,11 @@ function excerpt(it) {
 
 function brandIcon(url) {
   const [bg, shape] = BRAND[host(url)] ?? BRAND['t.me'];
-  return el('span', { class: 'ico', style: `background:${bg}` }, svg(shape));
+  return el('span', { class: 'brand', style: `background:${bg}` }, svg(shape));
 }
 const row = (it, ico) => {
   const text = excerpt(it);
-  return link(it.url, { class: 'row' }, ico ?? el('span', { class: 'ico', 'aria-hidden': 'true' }, it.emoji ?? '📝'),
+  return link(it.url, { class: 'row' }, ico === undefined ? el('span', { class: 'ico', 'aria-hidden': 'true' }, it.emoji ?? '📝') : ico ?? '',
     el('span', {}, el('b', {}, highlight(titleOf(it))), text && el('small', {}, highlight(text)),
       it.date && !/\d{2}\.\d{2}\.\d{4}$/.test(titleOf(it)) ? el('time', { datetime: it.date }, it.date.split('-').reverse().join('.')) : null));
 };
@@ -135,101 +134,93 @@ function rich(line) {
   return line.split(/(@\w{4,32})/).map((p) => (/^@\w/.test(p) ? link(`https://t.me/${p.slice(1)}`, {}, p) : p));
 }
 
-// «Men haqimda» matni botdan keladi: bo'limlar bo'sh qator bilan ajratilgan
+// «Men haqimda» matni botdan keladi: bo'limlar bo'sh qator bilan ajratilgan, har biri alohida blok bo'ladi
+function line(text) {
+  const m = text.match(/^(\p{Extended_Pictographic}[\p{Extended_Pictographic}\uFE0F\u200D]*)\s*(.+)$/u);
+  if (m?.[1] === '🔹') {
+    const [when, ...what] = m[2].split(': ');
+    return el('div', { class: 'row' }, el('span', {}, what.length ? [el('small', {}, when), el('span', { class: 'job' }, what.join(': '))] : when));
+  }
+  return el('div', { class: `row${text.endsWith(':') ? ' lead' : ''}` }, m && el('span', { class: 'ico', 'aria-hidden': 'true' }, m[1]), el('span', {}, rich(m ? m[2] : text)));
+}
 function about(text) {
   return text.split(/\n\s*\n/).slice(1).map((block) => {
     const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
-    if (lines.length === 1) return el('p', { style: 'margin-top:24px' }, rich(lines[0]));
+    if (lines.length === 1) return el('div', { class: 'list', style: 'margin-top:34px' }, line(lines[0]));
     const [head, ...rest] = lines;
-    const steps = rest.filter((l) => l.startsWith('🔹'));
-    const pics = Object.entries(PHOTOS).find(([mark]) => head.includes(mark))?.[1] ?? [];
-    const photos = pics.length ? el('div', { class: pics.length > 1 ? 'photos strip' : 'photos', ...(pics.length > 1 && { tabindex: 0, role: 'group', 'aria-label': head }) },
-      pics.map((p) => el('img', { src: `img/${p}.jpg`, alt: '', loading: 'lazy', width: 900, height: pics.length > 1 ? 675 : 562 }))) : null;
-    return el('section', {}, el('h2', {}, head), photos, steps.length === rest.length
-      ? el('ul', { class: 'route' }, steps.map((l) => {
-        const [when, ...what] = l.replace('🔹', '').trim().split(': ');
-        return el('li', {}, what.length ? [el('small', {}, when), el('div', { class: 'job' }, what.join(': '))] : when);
-      }))
-      : rest.map((l) => el('p', {}, rich(l))));
+    const pics = data.photos[Object.entries(SLOTS).find(([mark]) => head.includes(mark))?.[1]] ?? [];
+    const imgs = pics.map((p) => el('img', { class: 'photo', src: `img/${p}`, alt: '', loading: 'lazy', width: 800, height: 600 }));
+    const photos = imgs.length > 1 ? el('div', { class: 'strip', tabindex: 0, role: 'group', 'aria-label': head }, imgs) : imgs[0];
+    return el('section', {}, el('h2', {}, head.replace(/^\P{L}+/u, '')), photos, el('div', { class: 'list' }, rest.map(line)));
   });
 }
+const aboutText = () => data.about[lang] || data.about.uz || '';
 
 function home() {
   const t = L[lang];
-  const text = data.about[lang] || data.about.uz || '';
-  const [name = '', role = ''] = text.split('\n');
-  const setLang = (l) => { lang = l; store.set('lang', l); render(); };
-  const count = (key) => el('button', { onclick: () => go(key) }, el('b', {}, String(data[key].length)), el('span', {}, t.tabs[key]));
-  const map = svg('<path d="M-20 150C40 90 90 170 150 120S260 20 420 70M-20 120C40 62 96 138 150 92S262-6 420 42M-20 184C50 120 92 204 160 150S270 52 420 100M210 190C220 120 290 90 350 120s70 90 20 130-170 20-160-60zM240 190c8-50 58-70 98-50s46 60 12 86-116 14-110-36zM268 190c5-28 36-40 60-28s26 36 6 50-70 8-66-22z"/>', 'map');
-  map.setAttribute('viewBox', '0 0 400 260');
-  map.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  const [name = '', role = ''] = aboutText().split('\n');
   const contact = data.contact?.replace('@', '');
   return [
-    el('header', { class: 'hero' }, map, el('div', {},
-      el('div', { class: 'langs' }, Object.keys(L).map((l) => el('button', { 'aria-pressed': String(l === lang), onclick: () => setLang(l) }, l.toUpperCase()))),
-      el('img', { class: 'me', src: 'img/men.jpg', alt: '', width: 96, height: 96 }),
+    el('div', { class: 'langs' }, Object.keys(L).map((l) => el('button', { 'aria-pressed': String(l === lang), onclick: () => { lang = l; store.set('lang', l); render(); } }, l.toUpperCase()))),
+    el('header', { class: 'profile' },
+      data.photos.me?.[0] && el('img', { class: 'me', src: `img/${data.photos.me[0]}`, alt: '', width: 120, height: 120 }),
       el('h1', {}, name.replace(/^\P{L}+/u, '')), el('p', {}, role),
-      el('div', { class: 'actions' }, contact && link(`https://t.me/${contact}`, { class: 'btn' }, t.write), el('button', { class: 'btn ghost', onclick: () => go('channels') }, t.tabs.channels)))),
-    el('div', { class: 'counts' }, ['apps', 'podcasts', 'articles', 'channels'].map(count)),
-    el('div', { class: 'about' }, about(text)),
-    data.posts.length ? [el('h2', {}, t.posts), el('div', { class: 'list' }, data.posts.map((p) => row(p)))] : null,
-  ].flat();
+      contact && link(`https://t.me/${contact}`, { class: 'btn' }, t.write)),
+    ...about(aboutText()),
+    ...(data.posts.length ? [el('h2', {}, t.posts), el('div', { class: 'list' }, data.posts.map((p) => row(p)))] : []),
+  ];
 }
 
-function searchable(key, placeholder, chips, draw) {
+const top = (key, ...more) => el('div', { class: 'top' }, el('h1', {}, L[lang].tabs[key]), ...more);
+function searchable(key, draw) {
   const box = el('div');
-  const update = () => { const nodes = draw(); box.replaceChildren(nodes ?? el('p', { class: 'none' }, L[lang].none)); };
-  const input = el('input', { class: 'search', type: 'search', placeholder, 'aria-label': placeholder, value: query, enterkeyhint: 'search',
+  const update = () => box.replaceChildren(draw() ?? el('p', { class: 'none' }, L[lang].none));
+  const input = el('input', { class: 'search', type: 'search', placeholder: L[lang].find, 'aria-label': L[lang].find, value: query, enterkeyhint: 'search',
     oninput: (e) => { query = e.target.value; update(); scrollTo(0, 0); }, onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
-  const bar = chips && el('div', { class: 'chips' }, chips.map(([k, label]) => el('button', { 'aria-pressed': String(k === cat), onclick: (e) => {
-    cat = k; for (const b of bar.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); update(); } }, label)));
   update();
-  return [el('div', { class: 'top' }, el('h1', {}, L[lang].tabs[key]), input, bar), box];
+  return [top(key, input), box];
 }
 
-const VIEWS = {
+const PAGES = {
   home,
-  apps: () => {
+  apps: () => searchable('apps', () => {
     const c = L[lang].cats;
-    const catOf = (a) => (c[a.cat] ? a.cat : 'other');
-    return searchable('apps', L[lang].findApp, [['all', L[lang].all], ...Object.entries(c)], () => {
-      const items = data.apps.filter((a) => matches(a) && (cat === 'all' || catOf(a) === cat));
-      if (!items.length) return null;
-      return el('div', {}, Object.keys(c).filter((k) => items.some((a) => catOf(a) === k)).map((k) => [
-        cat === 'all' ? el('h2', {}, c[k]) : null, el('div', { class: 'list' }, items.filter((a) => catOf(a) === k).map((a) => row(a)))]).flat());
-    });
-  },
-  podcasts: () => searchable('podcasts', L[lang].findVideo, null, () => {
+    const items = data.apps.filter(matches);
+    if (!items.length) return null;
+    return el('div', {}, Object.keys(c).flatMap((k) => {
+      const part = items.filter((a) => (c[a.cat] ? a.cat : 'other') === k);
+      return part.length ? [el('h2', {}, c[k]), el('div', { class: 'list' }, part.map((a) => row(a)))] : [];
+    }));
+  }),
+  podcasts: () => searchable('podcasts', () => {
     const items = data.podcasts.filter(matches);
     return items.length ? longList(el('div', { class: 'videos' }), items, videoCard) : null;
   }),
-  articles: () => searchable('articles', L[lang].findText, null, () => {
+  articles: () => searchable('articles', () => {
     const items = data.articles.filter(matches);
-    return items.length ? longList(el('div', { class: 'list' }), items, (a) => row(a)) : null;
+    return items.length ? longList(el('div', { class: 'list' }), items, (a) => row(a, null)) : null;
   }),
-  channels: () => [el('div', { class: 'top' }, el('h1', {}, L[lang].tabs.channels)),
-    ...Object.entries(L[lang].groups).flatMap(([g, label]) => {
-      const items = data.channels.filter((c) => (L.uz.groups[c.group] ? c.group : 'self') === g);
-      return items.length ? [el('h2', {}, label), el('div', { class: 'list' }, items.map((c) => row(c, brandIcon(c.url))))] : [];
-    })],
+  channels: () => [top('channels'), ...Object.entries(L[lang].groups).flatMap(([g, label]) => {
+    const items = data.channels.filter((c) => (L.uz.groups[c.group] ? c.group : 'self') === g);
+    return items.length ? [el('h2', {}, label), el('div', { class: 'list' }, items.map((c) => row(c, brandIcon(c.url))))] : [];
+  })],
 };
 
-function go(next) { tab = next; query = ''; cat = 'all'; render(); scrollTo(0, 0); }
+function go(next) { page = next; query = ''; render(); scrollTo(0, 0); }
 
 function render() {
   observer?.disconnect();
   document.documentElement.lang = lang;
-  document.getElementById('view').replaceChildren(...VIEWS[tab]().filter(Boolean));
+  document.getElementById('view').replaceChildren(...PAGES[page]());
   document.getElementById('tabs').replaceChildren(...Object.entries(L[lang].tabs).map(([k, label]) =>
-    el('button', { 'aria-current': k === tab ? 'page' : undefined, onclick: () => go(k) }, svg(ICON[k]), label)));
-  if (tg?.initData) { if (tab === 'home') tg.BackButton.hide(); else tg.BackButton.show(); }
+    el('button', { 'aria-current': k === page ? 'page' : undefined, onclick: () => go(k) }, svg(ICON[k]), label)));
+  if (tg?.initData) { if (page === 'home') tg.BackButton.hide(); else tg.BackButton.show(); }
 }
-
 function theme() {
   const dark = tg?.initData ? tg.colorScheme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   const css = getComputedStyle(document.documentElement);
-  if (tg?.initData && tg.isVersionAtLeast('6.1')) { tg.setHeaderColor(css.getPropertyValue('--hero').trim()); tg.setBackgroundColor(css.getPropertyValue('--bg').trim()); }
+  if (tg?.initData && tg.isVersionAtLeast('6.1')) { tg.setHeaderColor(css.getPropertyValue('--bg').trim()); tg.setBackgroundColor(css.getPropertyValue('--bg').trim()); }
 }
 
 theme();
@@ -237,10 +228,10 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
 if (tg?.initData) { tg.onEvent('themeChanged', theme); tg.BackButton.onClick(() => go('home')); tg.ready(); tg.expand(); }
 
 try {
-  const res = await fetch('data.json', { cache: 'no-cache' });
-  if (!res.ok) throw new Error(res.status);
-  data = await res.json();
-  render();
+  const load = async (f) => { const r = await fetch(f, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${f} ${r.status}`); return r.json(); };
+  // data.json: kanallardan yig'iladi, profile.json: rasmlar va «Men haqimda», bot orqali o'zgaradi
+  const [lists, profile] = await Promise.all([load('data.json'), load('profile.json')]);
+  data = { ...lists, ...profile };  render();
 } catch (e) {
   console.error(e);
   document.getElementById('view').replaceChildren(el('p', { class: 'none' }, L[lang].fail));
