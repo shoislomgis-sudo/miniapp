@@ -1,0 +1,31 @@
+name: Yangi postlar
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: yangi-postlar
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: node sync/update.js data.json sync/sync.json
+      - name: Saqlash va saytni yangilash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Yangi postlar"
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
